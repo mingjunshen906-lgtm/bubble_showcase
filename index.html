@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>CCT355 Bubble Simulation</title>
+<script src="https://cdn.pubnub.com/sdk/javascript/pubnub.7.2.2.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Nunito:wght@400;600;700;800&display=swap');
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+:root {
+  --pink:#FF6B9D; --purple:#9B59B6; --bg:#F7F7F7; --white:#FFFFFF;
+  --dark:#1A1A1A; --mid:#555; --light:#999; --border:#EBEBEB;
+  --mine:#FFE8F0; --green:#4CAF50;
+}
+body {
+  font-family:'Nunito','Noto Sans KR',sans-serif;
+  background:#E0E0E0; min-height:100vh;
+  display:flex; align-items:center; justify-content:center; padding:20px;
+}
+.phone { width:375px; min-height:812px; background:var(--bg); border-radius:50px; box-shadow:0 30px 80px rgba(0,0,0,0.25),inset 0 0 0 2px rgba(255,255,255,0.8); overflow:hidden; display:flex; flex-direction:column; }
+.status-bar { background:var(--white); padding:14px 24px 8px; display:flex; justify-content:space-between; align-items:center; flex-shrink:0; }
+.status-time { font-size:15px; font-weight:700; color:var(--dark); }
+.screen { display:none; flex-direction:column; flex:1; overflow:hidden; }
+.screen.active { display:flex; }
+#screen-landing { align-items:center; justify-content:center; background:var(--white); padding:40px 24px; text-align:center; gap:12px; }
+.bubble-logo { font-size:36px; font-weight:800; background:linear-gradient(135deg,var(--pink),var(--purple)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.landing-btn { width:100%; padding:16px; border-radius:16px; font-family:'Nunito',sans-serif; font-size:15px; font-weight:700; cursor:pointer; border:none; transition:all .2s; margin-bottom:10px; }
+.btn-fan { background:linear-gradient(135deg,var(--pink),var(--purple)); color:white; box-shadow:0 4px 20px rgba(255,107,157,.3); }
+.btn-host { background:var(--bg); color:var(--mid); border:1.5px solid var(--border); font-size:13px; }
+.chat-header { background:var(--white); padding:12px 16px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--border); flex-shrink:0; }
+.back-btn { font-size:22px; color:var(--pink); cursor:pointer; padding:4px; }
+.chat-avatar { width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; position:relative; }
+.online-dot { position:absolute; bottom:0; right:0; width:10px; height:10px; background:var(--green); border-radius:50%; border:2px solid white; }
+.chat-messages { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
+.date-div { text-align:center; font-size:11px; color:var(--light); background:rgba(0,0,0,0.06); padding:4px 14px; border-radius:10px; align-self:center; }
+.msg-row { display:flex; flex-direction:column; }
+.msg-row.mine { align-items:flex-end; }
+.msg-row.idol { align-items:flex-start; }
+.idol-wrap { display:flex; align-items:flex-start; gap:8px; }
+.idol-av { width:30px; height:30px; border-radius:50%; background:#FFE8F0; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; margin-top:2px; }
+.idol-inner { display:flex; flex-direction:column; align-items:flex-start; }
+.sender-name { font-size:11px; font-weight:700; color:var(--pink); margin-bottom:3px; padding-left:2px; }
+.msg-bubble { max-width:240px; padding:10px 14px; font-size:14px; line-height:1.6; border-radius:18px; }
+.msg-row.idol .msg-bubble { background:var(--white); color:var(--dark); border-top-left-radius:4px; box-shadow:0 1px 4px rgba(0,0,0,0.07); }
+.msg-row.mine .msg-bubble { background:var(--mine); color:var(--dark); border-top-right-radius:4px; }
+.msg-meta { display:flex; align-items:center; gap:5px; margin-top:3px; padding:0 3px; }
+.msg-time { font-size:10px; color:var(--light); }
+.broadcast-notice { background:#F0FFF4; border-radius:10px; padding:10px 14px; font-size:12px; color:#2d6a4f; text-align:center; line-height:1.6; margin:4px 0; }
+.chat-input-area { background:var(--white); border-top:1px solid var(--border); padding:10px 12px; display:flex; align-items:flex-end; gap:8px; flex-shrink:0; }
+.chat-input { flex:1; background:var(--bg); border:1.5px solid var(--border); border-radius:22px; padding:10px 16px; font-family:'Nunito',sans-serif; font-size:14px; color:var(--dark); outline:none; resize:none; max-height:100px; }
+.send-btn { width:40px; height:40px; background:linear-gradient(135deg,var(--pink),var(--purple)); border:none; border-radius:50%; color:white; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.host-view { width:100%; max-width:1000px; min-height:812px; display:none; flex-direction:column; background:#0f0f14; border-radius:20px; overflow:hidden; }
+.host-view.active { display:flex; }
+.host-header { background:#1a1a24; border-bottom:1px solid #2a2a38; padding:14px 24px; display:flex; align-items:center; justify-content:space-between; }
+.host-logo { font-size:18px; font-weight:800; background:linear-gradient(135deg,var(--pink),var(--purple)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.host-body { flex:1; display:grid; grid-template-columns:1fr 360px; overflow:hidden; }
+.fan-panel { border-right:1px solid #2a2a38; display:flex; flex-direction:column; overflow:hidden; }
+.panel-hdr { padding:12px 20px; font-size:11px; font-weight:700; color:#7070a0; border-bottom:1px solid #2a2a38; background:#13131a; display:flex; justify-content:space-between; }
+.fan-msgs-list { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:8px; }
+.fan-msg-card { background:#1c1c26; border:1px solid #2a2a38; border-radius:12px; padding:12px 14px; cursor:pointer; }
+.fan-msg-card:hover { border-color:var(--pink); }
+.bcast-panel { display:flex; flex-direction:column; background:#13131a; padding:16px; gap:12px; }
+.bcast-input { width:100%; background:#1c1c26; border:1px solid #2a2a38; border-radius:12px; padding:12px 14px; color:#e8e8f0; font-family:'Nunito',sans-serif; height:120px; outline:none; resize:none; }
+.btn-broadcast { padding:14px; background:linear-gradient(135deg,var(--pink),var(--purple)); border:none; border-radius:10px; color:white; font-weight:700; cursor:pointer; }
+</style>
+</head>
+<body>
+
+<div class="phone" id="phone-el">
+  <div class="status-bar"><div class="status-time" id="clock">9:41</div><div>●●● WiFi 🔋</div></div>
+  <div class="screen active" id="screen-landing">
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;padding:20px;">
+      <div style="font-size:48px;">⭐</div>
+      <div class="bubble-logo">bubble</div>
+      <div style="font-size:12px;color:#999;text-align:center;">CCT355 Project: Emotional Capitalization</div>
+      <button class="landing-btn btn-fan" onclick="goFan()">💬 I am a FAN</button>
+      <button class="landing-btn btn-host" onclick="goHost()">🎛 I am JIMIN (Idol)</button>
+    </div>
+  </div>
+  <div class="screen" id="screen-fan">
+    <div class="chat-header">
+      <div class="back-btn" onclick="backToLanding()">‹</div>
+      <div class="chat-avatar" style="background:#FFE8F0;">⭐<div class="online-dot"></div></div>
+      <div style="flex:1;"><div class="chat-header-name">JIMIN</div><div style="font-size:10px;color:var(--pink);">Active Now</div></div>
+    </div>
+    <div class="chat-messages" id="fan-msgs"><div class="date-div">Today</div></div>
+    <div class="chat-input-area">
+      <textarea class="chat-input" id="fan-input" placeholder="Message JIMIN..." rows="1"></textarea>
+      <button class="send-btn" onclick="sendFan()">↑</button>
+    </div>
+  </div>
+</div>
+
+<div class="host-view" id="host-view">
+  <div class="host-header"><div class="host-logo">bubble · IDOL VIEW</div><div style="color:#7070a0;font-size:12px;">Real-time Dashboard</div></div>
+  <div class="host-body">
+    <div class="fan-panel">
+      <div class="panel-hdr"><span>INCOMING FAN MESSAGES</span><span id="fan-count" style="background:var(--pink);padding:2px 8px;border-radius:10px;color:white;">0</span></div>
+      <div class="fan-msgs-list" id="host-fan-list"></div>
+    </div>
+    <div class="bcast-panel">
+      <div style="color:#7070a0;font-size:11px;font-weight:700;">BROADCAST TO ALL SUBSCRIBERS</div>
+      <textarea class="bcast-input" id="bcast-input" placeholder="Type your message here. All fans will receive this as a personal-looking message..."></textarea>
+      <button class="btn-broadcast" onclick="doBroadcast()">📢 Send to All Fans</button>
+      <div style="margin-top:auto;background:rgba(255,107,157,0.1);padding:15px;border-radius:10px;font-size:11px;color:#e8a0b8;line-height:1.5;">
+        💡 <b>Simulation Tip:</b> Notice how you receive thousands of unique messages, but can only respond to everyone at once. This is the "Mass-Personalization" of the idol economy.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// --- PubNub 初始化 ---
+const pubnub = new PubNub({
+  publishKey: 'pub-c-e7d29dfe-7f1e-4082-ad06-3af355c5f4e9',
+  subscribeKey: 'sub-c-6324d812-219c-4c7a-92c1-32aa3442a2f2',
+  userId: "user_" + Math.random().toString(36).substring(2, 7)
+});
+
+const CHANNEL = "bubble_cct355_showcase";
+let fanMsgs = [];
+
+// 订阅
+pubnub.subscribe({ channels: [CHANNEL] });
+
+// 监听消息
+pubnub.addListener({
+  message: function(event) {
+    const data = event.message;
+    if (data.type === 'FAN_MSG') {
+      fanMsgs.unshift(data.payload); // 新消息排在最前
+      updateHostUI();
+    } else if (data.type === 'IDOL_MSG') {
+      addIdolMsgToFanUI(data.payload);
+    }
+  }
+});
+
+// --- 粉丝操作 ---
+function sendFan() {
+  const input = document.getElementById('fan-input');
+  const text = input.value.trim();
+  if(!text) return;
+
+  const msgPayload = { text, time: now(), id: Date.now() };
+  
+  // 发送给云端
+  pubnub.publish({ 
+    channel: CHANNEL, 
+    message: { type: 'FAN_MSG', payload: msgPayload } 
+  });
+
+  // 本地显示
+  const el = document.createElement('div');
+  el.className = 'msg-row mine';
+  el.innerHTML = `<div class="msg-bubble">${text}</div><div class="msg-meta"><div class="msg-time">${msgPayload.time}</div></div>`;
+  document.getElementById('fan-msgs').appendChild(el);
+  
+  input.value = '';
+  scrollToBottom('fan-msgs');
+}
+
+function addIdolMsgToFanUI(msg) {
+  const msgs = document.getElementById('fan-msgs');
+  const el = document.createElement('div');
+  el.className = 'msg-row idol';
+  el.innerHTML = `
+    <div class="idol-wrap">
+      <div class="idol-av">⭐</div>
+      <div class="idol-inner">
+        <div class="sender-name">JIMIN</div>
+        <div class="msg-bubble">${msg.text}</div>
+        <div class="msg-meta"><div class="msg-time">${msg.time}</div></div>
+      </div>
+    </div>
+    <div class="broadcast-notice">📢 Delivered to all subscribers</div>
+  `;
+  msgs.appendChild(el);
+  scrollToBottom('fan-msgs');
+}
+
+// --- 偶像操作 ---
+function updateHostUI() {
+  const list = document.getElementById('host-fan-list');
+  list.innerHTML = '';
+  fanMsgs.forEach(m => {
+    const el = document.createElement('div');
+    el.className = 'fan-msg-card';
+    el.innerHTML = `<div style="color:#e8e8f0;font-size:13px;">"${m.text}"</div><div style="color:#7070a0;font-size:10px;margin-top:5px;">${m.time}</div>`;
+    list.appendChild(el);
+  });
+  document.getElementById('fan-count').innerText = fanMsgs.length;
+}
+
+function doBroadcast() {
+  const input = document.getElementById('bcast-input');
+  const text = input.value.trim();
+  if(!text) return;
+
+  pubnub.publish({ 
+    channel: CHANNEL, 
+    message: { type: 'IDOL_MSG', payload: { text, time: now() } } 
+  });
+
+  input.value = '';
+  alert("Message broadcasted to all fans!");
+}
+
+// --- 工具函数 ---
+function now() { return new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}); }
+function scrollToBottom(id) { const el = document.getElementById(id); el.scrollTop = el.scrollHeight; }
+function goFan() { document.getElementById('phone-el').style.display='flex'; document.getElementById('screen-landing').classList.remove('active'); document.getElementById('screen-fan').classList.add('active'); }
+function goHost() { document.getElementById('phone-el').style.display='none'; document.getElementById('host-view').classList.add('active'); }
+function backToLanding() { document.getElementById('screen-fan').classList.remove('active'); document.getElementById('screen-landing').classList.add('active'); }
+setInterval(() => { document.getElementById('clock').innerText = now(); }, 1000);
+</script>
+</body>
+</html>
